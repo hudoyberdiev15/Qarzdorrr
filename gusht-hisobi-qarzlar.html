@@ -1,0 +1,37 @@
+<!-- Gusht hisobi saytingizning kerakli joyiga qoʻshing -->
+<div id="qarzlar-box" style="font-family:system-ui,sans-serif;max-width:520px;margin:16px auto;padding:0 12px"></div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,signInAnonymously,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getFirestore,collection,onSnapshot,doc,updateDoc,arrayUnion} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const app=initializeApp({
+  apiKey:"AIzaSyCcJ1jTtZYH3zOLl9kDPBpAh3eNhsSLMC0",
+  authDomain:"qarzxisobi.firebaseapp.com",
+  projectId:"qarzxisobi",
+  storageBucket:"qarzxisobi.firebasestorage.app",
+  messagingSenderId:"35587972182",
+  appId:"1:35587972182:web:9393363a24373c3e682ff7"
+},"qarz");
+const auth=getAuth(app),db=getFirestore(app),box=document.getElementById("qarzlar-box");
+const fmt=n=>Math.abs(n).toLocaleString("de-DE")+" soʻm";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fd=s=>{const[a,b,c]=s.split("-").map(Number);return c+"."+b+"."+a};
+let kod="";try{kod=localStorage.getItem("qarz-kod")||""}catch(e){}
+function ask(msg){
+  box.innerHTML=`<div style="margin-bottom:8px">${msg||"Qarz daftari kodini kiriting (qarz ilovasidagi “Kod”):"}</div><input id="qk" style="padding:10px;border-radius:10px;border:1px solid #8886;width:100%;box-sizing:border-box;margin-bottom:8px"><button id="qkb" style="padding:10px 16px;border-radius:10px;border:0;background:#6366f1;color:#fff;font-size:16px">Ulash</button>`;
+  document.getElementById("qkb").onclick=()=>{kod=document.getElementById("qk").value.trim();if(!kod)return;try{localStorage.setItem("qarz-kod",kod)}catch(e){}connect(auth.currentUser)};
+}
+async function connect(u){
+  try{await updateDoc(doc(db,"groups",kod),{members:arrayUnion(u.uid)})}
+  catch(e){try{localStorage.removeItem("qarz-kod")}catch(_){}kod="";ask("Kod notoʻgʻri. Qayta kiriting:");return}
+  onSnapshot(collection(db,"groups",kod,"people"),s=>{
+    let tot=0,rows="";
+    s.docs.map(d=>d.data()).forEach(p=>{
+      const b=(p.log||[]).reduce((a,l)=>a+l.amt,0);tot+=b;
+      const last=(p.log||[]).length?fd(p.log[p.log.length-1].d):"—";
+      rows+=`<div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #8884"><div><b>${esc(p.name)}</b><div style="font-size:12px;opacity:.7">${last}</div></div><b style="color:${b<0?"#f04438":"#12b76a"}">${b<0?"−":"+"}${fmt(b)}</b></div>`});
+    box.innerHTML=`<h3 style="margin:0 0 4px">Qarzlar</h3><div style="font-size:22px;font-weight:800;margin-bottom:8px">${tot<0?"−":"+"}${fmt(tot)}</div>${rows||"<i>Hali qarz yoʻq</i>"}`;
+  });
+}
+onAuthStateChanged(auth,u=>{if(!u){signInAnonymously(auth);return}if(!kod){ask();return}connect(u)});
+</script>
